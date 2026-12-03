@@ -45,6 +45,7 @@ export function faqBody() {
     ['What if my delivery has a problem?','Follow the delivery in your account and report a problem within the displayed dispute window. Completed orders have a 72-hour review window before payout eligibility. Admin reviews reported problems and incomplete deliveries.'],
     ['Can I cancel an order?','Cancellation rules depend on the delivery stage and timing, and are shown during ordering. Once the hauler is On the Way, the full charge applies. Confirmed urgent orders are locked against customer cancellation.'],
     ['Can I order the same amount again?','Your account provides Order Again for completed deliveries. Review the address, amount, new delivery date and current price before submitting.']
+    ['Will my PTLevel integrate with WaterOnCall.ca?','Yes. Your PTLevel can integrate with WaterOnCall.ca to show your water level and low-level alerts on your customer dashboard. To learn more about PTLevel, <a href="https://paremtech.com/" target="_blank" rel="noopener noreferrer">click here to visit Paremtech</a>.']
   ];
   return `<main class="wrap content"><h1>Water delivery questions</h1><section class="card">${items.map(([q,a])=>`<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')}</section><a class="btn" href="/check-availability">Check your address</a> <a href="mailto:info@wateroncall.ca">Contact Water OnCall</a></main>`;
 }
