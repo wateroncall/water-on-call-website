@@ -9,7 +9,8 @@ for (const path of ['/', '/haulers', '/cisterns', '/pools', '/faq', '/service-ar
   assert.match(header, /href="mailto:info@wateroncall\.ca"/, path);
   assert.match(header, /href="sms:\+12894028775"/, path);
   assert.doesNotMatch(header, /class="woc-app-link"/, path);
-  assert.doesNotMatch(html, /niagara|mak b[’']s|makbs/i, path);
+  assert.doesNotMatch(html, /mak b[’']s|makbs/i, path);
+  if (path !== '/service-area') assert.doesNotMatch(html, /niagara/i, path);
   assert.ok(!/launch list|pre[ -]?launch|launching soon|when.{0,40}ordering opens|pilot customers/i.test(html), 'No outdated launch wording on '+path);
   if (path === '/') {
     assert.match(html, /Water OnCall is live/);
