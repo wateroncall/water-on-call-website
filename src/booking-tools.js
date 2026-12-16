@@ -24,9 +24,8 @@ export function poolCalculator() {
 
 function availabilityClient() {
   const form=document.getElementById('availability'),result=document.getElementById('coverage-result'),button=form.querySelector('button'),confirm=document.getElementById('confirm-address');
-  const track=(name,params={})=>{try{if(typeof window.gtag==='function')window.gtag('event',name,params);}catch{}};
   let revision=0;
-  form.addEventListener('focusin',()=>track('coverage_check_start'),{once:true});
+  form.addEventListener('focusin',()=>{try{window.gtag?.('event','coverage_check_start',{});}catch{}},{once:true});
   form.addEventListener('input',event=>{
     if(event.target===form.elements.address_confirmed)return;
     revision++;confirm.hidden=true;form.elements.address_confirmed.checked=false;
@@ -62,7 +61,7 @@ function availabilityClient() {
         result.append(price);
       }
       result.append(document.createTextNode(info.message||''));
-      track('coverage_check_result',{coverage:info.available?'available':'unavailable',quote_required:!!info.quote_required});
+      try{window.gtag?.('event','coverage_check_result',{coverage:info.available?'available':'unavailable',quote_required:!!info.quote_required});}catch{}
       if(info.available){
         const link=document.createElement('a');
         const production=['wateroncall.ca','www.wateroncall.ca'].includes(location.hostname);
@@ -71,11 +70,11 @@ function availabilityClient() {
         link.href=app+(token?'/customer/booking/continue/'+token:'/customer/orders/create');
         link.className='btn';link.textContent='Continue to order';
         link.rel='noreferrer';
-        link.addEventListener('click',()=>track('lead_cta_click',{destination:'continue_order'}));
+        link.addEventListener('click',()=>{try{window.gtag?.('event','lead_cta_click',{destination:'continue_order'});}catch{}});
         const note=document.createElement('p');
         note.append(link);result.append(note);
       }
-    }catch(error){if(requestRevision===revision){result.textContent=error.message;track('coverage_check_error');}}
+    }catch(error){if(requestRevision===revision){result.textContent=error.message;try{window.gtag?.('event','coverage_check_error',{});}catch{}}}
     finally{button.disabled=false;}
   });
 }

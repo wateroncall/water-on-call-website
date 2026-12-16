@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import worker from '../src/customer-overlay.js';
+import {pathToFileURL} from 'node:url';
+import path from 'node:path';
+const worker = (await import(process.env.WEBSITE_WORKER_ENTRY ? pathToFileURL(path.resolve(process.env.WEBSITE_WORKER_ENTRY)).href : '../src/customer-overlay.js')).default;
 import {analyticsConfig, searchPages} from '../src/marketing.js';
 
 const origin = 'https://www.wateroncall.ca';
