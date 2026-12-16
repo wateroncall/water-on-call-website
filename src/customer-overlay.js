@@ -1,4 +1,4 @@
-import {enhanceSearchMarkup, googleAnalyticsTag} from './marketing.js';
+import {enhanceSearchMarkup, googleAnalyticsTag, funnelFrame} from './marketing.js';
 import {addContactHeader} from './public-header.js';
 import base from './index.js';
 import {prepareConfirmations, confirmationInsert, sendConfirmations} from './waitlist-confirmation.js';
@@ -184,6 +184,7 @@ async function notifyWaitlist(env,lead){
 }
 
 const application = {async fetch(req,env,ctx){const url=new URL(req.url);const path=url.pathname.replace(/\/$/,'')||'/';const publicHost=['wateroncall.ca','www.wateroncall.ca'].includes(url.hostname);
+ if(path.startsWith('/_funnel/')) return funnelFrame(path, publicHost, req);
  if(path==='/api/availability'&&req.method==='POST'){
   if(Number(req.headers.get('content-length')||0)>8192)return Response.json({message:'Submission is too large.'},{status:413});
   try{const raw=await req.text();if(raw.length>8192)return Response.json({message:'Submission is too large.'},{status:413});JSON.parse(raw);const bookingEndpoint=['wateroncall.ca','www.wateroncall.ca'].includes(url.hostname)?'https://wateroncall-backend-production-cov9zr.laravel.cloud/api/v1/booking-preview':'https://test.wateroncall.ca/api/v1/booking-preview';const response=await fetch(bookingEndpoint,{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body:raw,signal:AbortSignal.timeout(20000)});const result=await response.json();if(response.ok)return Response.json(result,{headers:{'cache-control':'no-store'}});return Response.json({message:response.status===422?(Object.values(result.errors||{}).flat()[0]||result.message||'Check the delivery details and try again.'):response.status===429?'Too many checks. Please wait a minute before trying again.':response.status===503?'Coverage checks are temporarily unavailable. Please contact Water OnCall for help.':'Coverage checks are temporarily unavailable.'},{status:[422,429,503].includes(response.status)?response.status:503});}catch{return Response.json({message:'Coverage checks are temporarily unavailable. Please try again or contact Water OnCall.'},{status:503});}
@@ -223,6 +224,13 @@ async function secureResponse(response, request) {
  if(new URL(request.url).pathname.startsWith('/api/')) headers.set('cache-control','no-store');
  let body=response.body;
  if(headers.get('content-type')?.includes('text/html')) {
+  if(headers.get('x-woc-funnel-frame')==='1') {
+   headers.delete('x-woc-funnel-frame');
+   headers.delete('x-frame-options');
+   headers.set('content-security-policy',headers.get('content-security-policy').replace("frame-ancestors 'none'","frame-ancestors https://app.wateroncall.ca"));
+   headers.set('referrer-policy','no-referrer');
+   return new Response(body,{status:response.status,headers});
+  }
   body=addContactHeader(await response.text());
   if(!['wateroncall.ca','www.wateroncall.ca'].includes(new URL(request.url).hostname))body=body.replaceAll('https://app.wateroncall.ca','https://test.wateroncall.ca');
   // Production public pages only; exclude API responses and preview hosts.
