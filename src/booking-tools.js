@@ -24,8 +24,59 @@ export function poolCalculator() {
 
 function availabilityClient() {
   const form=document.getElementById('availability'),result=document.getElementById('coverage-result'),button=form.querySelector('button'),confirm=document.getElementById('confirm-address');
-  form.addEventListener('input',()=>{confirm.hidden=true;form.elements.address_confirmed.checked=false});
-  form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;result.textContent='Checking the address, driving coverage and current rates…';const data=Object.fromEntries(new FormData(form));data.address_confirmed=form.elements.address_confirmed.checked;try{const response=await fetch('/api/availability',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const info=await response.json();if(!response.ok)throw new Error(info.message||'The check is temporarily unavailable. Please try again.');result.replaceChildren();if(info.confirmation_required){for(const key of ['address_line1','city','postal_code'])if(info.address[key])form.elements[key].value=info.address[key];confirm.hidden=false;result.textContent=info.message+' '+(info.address.formatted_address||'');return;}confirm.hidden=true;const title=document.createElement('strong');title.textContent=info.available?'Current coverage found':'No published availability found';result.append(title,document.createElement('br'));if(info.available){const price=document.createElement('p');price.textContent=(info.quote_required?'Published-rate estimate: ':'Preliminary maximum: ')+new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(info.estimated_maximum_cents/100)+(info.quote_required?' — a hauler quote still needs your approval.':'.')+' Flexible window: '+info.window+'.';result.append(price);}result.append(document.createTextNode(info.message));}catch(error){result.textContent=error.message;}finally{button.disabled=false;}});
+  let revision=0;
+  form.addEventListener('focusin',()=>{try{window.gtag?.('event','coverage_check_start',{});}catch{}},{once:true});
+  form.addEventListener('input',event=>{
+    if(event.target===form.elements.address_confirmed)return;
+    revision++;confirm.hidden=true;form.elements.address_confirmed.checked=false;
+    result.textContent='Update the check to see current coverage and pricing.';
+  });
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();button.disabled=true;
+    result.textContent='Checking the address, driving coverage and current rates…';
+    const requestRevision=revision;
+    const data=Object.fromEntries(new FormData(form));
+    data.address_confirmed=form.elements.address_confirmed.checked;
+    data.prepare_order=true;
+    try{
+      const response=await fetch('/api/availability',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      const info=await response.json();
+      if(requestRevision!==revision)return;
+      if(!response.ok)throw new Error(info.message||'The check is temporarily unavailable. Please try again.');
+      result.replaceChildren();
+      if(info.confirmation_required){
+        for(const key of ['address_line1','city','postal_code'])if(info.address[key])form.elements[key].value=info.address[key];
+        confirm.hidden=false;result.textContent=info.message+' '+(info.address.formatted_address||'');return;
+      }
+      confirm.hidden=true;
+      const title=document.createElement('strong');
+      title.textContent=info.available?'Current coverage found':'No published availability found';
+      result.append(title,document.createElement('br'));
+      if(info.available){
+        const price=document.createElement('p');
+        price.textContent=Number.isFinite(info.estimated_maximum_cents)
+          ?(info.quote_required?'Published-rate estimate: ':'Preliminary maximum: ')+new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(info.estimated_maximum_cents/100)+'.'
+          :'A hauler quote is required; no price has been confirmed.';
+        if(info.window)price.textContent+=' Preliminary flexible window: '+info.window+'.';
+        result.append(price);
+      }
+      result.append(document.createTextNode(info.message||''));
+      try{window.gtag?.('event','coverage_check_result',{coverage:info.available?'available':'unavailable',quote_required:!!info.quote_required});}catch{}
+      if(info.available){
+        const link=document.createElement('a');
+        const production=['wateroncall.ca','www.wateroncall.ca'].includes(location.hostname);
+        const app=production?'https://app.wateroncall.ca':'https://test.wateroncall.ca';
+        const token=typeof info.booking_token==='string'&&/^[a-f0-9]{64}$/.test(info.booking_token)?info.booking_token:null;
+        link.href=app+(token?'/customer/booking/continue/'+token:'/customer/orders/create');
+        link.className='btn';link.textContent='Continue to order';
+        link.rel='noreferrer';
+        link.addEventListener('click',()=>{try{window.gtag?.('event','lead_cta_click',{destination:'continue_order'});}catch{}});
+        const note=document.createElement('p');
+        note.append(link);result.append(note);
+      }
+    }catch(error){if(requestRevision===revision){result.textContent=error.message;try{window.gtag?.('event','coverage_check_error',{});}catch{}}}
+    finally{button.disabled=false;}
+  });
 }
 
 export function availabilityPage() {
@@ -34,7 +85,7 @@ export function availabilityPage() {
 
 export function faqBody() {
   const items=[
-    ['Where will Water OnCall launch?','Water OnCall is live. Coverage depends on the available haulers, their approved stations, driving distance and truck capacity. Check your full delivery address before planning an order.'],
+    ['Where does Water OnCall deliver?','Water OnCall is live. Coverage depends on the available haulers, their approved stations, driving distance and truck capacity. Check your full delivery address before planning an order.'],
     ['How does pricing work?','Published prices include the delivery amount and applicable fuel, driving-distance and hose charges. For a preferred-hauler cistern order, review and approve the total before sending it. With First available, haulers respond with an available delivery date and price. You can accept an offer or wait for more offers.'],
     ['When is my card charged?','Payment is collected before delivery. For a preferred-hauler order with an approved total, your card is charged when your preferred water hauler accepts your order. With First available, submitting a request or receiving offers does not charge your card. You are charged only when you accept an offer. Any later or unlisted charge requires your approval.'],
     ['When are recurring deliveries charged?','Your saved card is charged the day before each scheduled delivery, after the recurring arrangement is accepted. Accepting the arrangement does not charge all future deliveries at once. Price increases require your approval.'],

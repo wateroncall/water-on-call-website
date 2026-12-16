@@ -3,7 +3,7 @@ const http=require('node:http');const fs=require('node:fs');const path=require('
 assert.ok(Math.abs(tools.poolVolume({shape:'rectangle',unit:'metres',length:1,width:1,depth:1}).imperialGallons-219.969248299)<0.001);
 assert.ok(Math.abs(tools.poolVolume({shape:'circle',unit:'metres',length:2,depth:1}).litres-Math.PI*1000)<0.001);
 assert.throws(()=>tools.poolVolume({length:-1,width:2,depth:1}));
-const originalFetch=global.fetch;global.fetch=async(url,opts)=>String(url).includes('/booking-preview')?Response.json({available:true,estimated_maximum_cents:25000,quote_required:false,window:'Oct 5–6',message:'This is a preliminary check. No booking or payment has been made.'}):originalFetch(url,opts);
+const originalFetch=global.fetch;let previewEndpoint;global.fetch=async(url,opts)=>{if(!String(url).includes('/booking-preview'))return originalFetch(url,opts);previewEndpoint=String(url);const data=JSON.parse(opts.body);return Response.json({available:true,estimated_maximum_cents:data.order_type==='pool'?null:25000,quote_required:data.order_type==='pool',...(data.order_type==='pool'?{}:{window:'Oct 5–6'}),booking_token:'a'.repeat(64),message:'This is a preliminary check. No booking or payment has been made.'});};
 const server=http.createServer(async(req,res)=>{try{let chunks=[];for await(const chunk of req)chunks.push(chunk);const data=Buffer.concat(chunks);const request=new Request('http://127.0.0.1:4173'+req.url,{method:req.method,headers:req.headers,...(req.method==='POST'?{body:data}: {})});const out=await worker.fetch(request,{},{});res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));}catch(e){res.writeHead(500);res.end(String(e));}});await new Promise(r=>server.listen(4173,'127.0.0.1',r));
 const browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:390,height:844}});let errors=[];page.on('pageerror',e=>errors.push(e.message));
 for(const width of [320,390]){
@@ -24,6 +24,7 @@ for(const width of [320,390]){
   assert.equal(await page.locator('header .woc-app-link').count(),0,'Duplicate app links removed: '+path);
   if(path==='/') {
    assert.equal(await page.getByRole('link',{name:'Order Water',exact:true}).count(),1);
+   assert.equal(await page.getByRole('link',{name:'Check pricing & availability',exact:true}).getAttribute('href'),'/check-availability');
    assert.equal(await page.getByRole('link',{name:'Log in',exact:true}).count(),1);
   }
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
@@ -33,7 +34,7 @@ for(const width of [320,390]){
 }
 await page.goto('http://127.0.0.1:4173/');
 const customerSteps=page.locator('#woc-step-demos');
-assert.match(await page.locator('h1').innerText(),/Order bulk water online/);
+assert.match(await page.locator('h1').innerText(),/Need water delivered/);
 assert.equal(await customerSteps.locator('details[data-demo]').count(),4);
 assert.equal(await customerSteps.locator('details[open]').count(),0,'Demos start collapsed');
 const demoPosts=[];
@@ -67,7 +68,7 @@ await page.setViewportSize({width:390,height:844});
 assert.equal(await page.getByRole('link',{name:'Water Haulers',exact:true}).isVisible(),true,'The homepage hauler link stays available on mobile');
 await page.getByRole('link',{name:'Water Haulers',exact:true}).click();
 assert.match(await page.locator('h1').innerText(),/Grow your business\.[\s\S]*Manage your day\./);
-assert.equal(await page.getByRole('link',{name:'Apply to join',exact:true}).getAttribute('href'),'https://app.wateroncall.ca/hauler/register');
+assert.equal(await page.getByRole('link',{name:'Apply to join',exact:true}).getAttribute('href'),'https://test.wateroncall.ca/hauler/register');
 const hauler=page.locator('#woc-haulers-clean');
 const features=hauler.locator('.woc-feature');
 assert.equal(await features.count(),6,'All six hauler features are available');
@@ -104,7 +105,7 @@ page.off('request',recordHaulerRequest);
 await page.setViewportSize({width:390,height:844});
 
 await page.goto('http://127.0.0.1:4173/pools');await page.locator('[name=length]').fill('32');await page.locator('[name=width]').fill('16');await page.locator('[name=depth]').fill('5');assert.match(await page.locator('#pool-result').innerText(),/imperial gallons/);assert.match(await page.locator('#pool-result').innerText(),/6 loads/);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:root+'test-artifacts/pool-mobile.png',fullPage:true});
-await page.goto('http://127.0.0.1:4173/check-availability');await page.locator('[name=address_line1]').fill('123 Test Road');await page.locator('[name=city]').fill('Pelham');await page.locator('[name=postal_code]').fill('L0S 1E0');await page.locator('#availability button').click();await page.getByText('Current coverage found').waitFor();assert.match(await page.locator('#coverage-result').innerText(),/250.00/);assert.equal(await page.locator('#confirm-address').isVisible(),false);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:root+'test-artifacts/coverage-mobile.png',fullPage:true});
+await page.goto('http://127.0.0.1:4173/check-availability');await page.locator('[name=address_line1]').fill('123 Test Road');await page.locator('[name=city]').fill('Pelham');await page.locator('[name=postal_code]').fill('L0S 1E0');await page.locator('#availability button').click();await page.getByText('Current coverage found').waitFor().catch(async error=>{throw new Error('Coverage result: '+await page.locator('#coverage-result').innerText()+'; browser errors: '+errors.join('; '),{cause:error});});assert.match(await page.locator('#coverage-result').innerText(),/250.00/);assert.equal(await page.locator('#confirm-address').isVisible(),false);assert.equal(previewEndpoint,'https://test.wateroncall.ca/api/v1/booking-preview');assert.equal(await page.getByRole('link',{name:'Continue to order'}).getAttribute('href'),'https://test.wateroncall.ca/customer/booking/continue/'+'a'.repeat(64));await page.locator('[name=order_type]').selectOption('pool');assert.equal(await page.getByRole('link',{name:'Continue to order'}).count(),0);await page.locator('#availability button').click();await page.getByText('A hauler quote is required; no price has been confirmed.').waitFor();assert.doesNotMatch(await page.locator('#coverage-result').innerText(),/\$0\.00|undefined/);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:root+'test-artifacts/coverage-mobile.png',fullPage:true});
 await page.goto('http://127.0.0.1:4173/');await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:root+'test-artifacts/home-mobile.png',fullPage:true});await page.setViewportSize({width:1280,height:900});await page.goto('http://127.0.0.1:4173/haulers');await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:root+'test-artifacts/haulers-desktop.png',fullPage:true});
 await page.setViewportSize({width:320,height:800});
 await page.addInitScript(()=>{

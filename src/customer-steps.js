@@ -26,6 +26,10 @@ export function customerSteps() {
   #woc-step-demos h1 { margin: 19px 0 9px; color: var(--woc-fg); font-size: 29px; font-weight: 500; line-height: 1.18; letter-spacing: -.8px; }
   #woc-step-demos h1 span { color: var(--woc-blue); }
   #woc-step-demos .woc-subtitle { margin: 0 0 27px; color: var(--woc-secondary); font-size: 14px; }
+  #woc-step-demos .woc-benefits { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 24px; }
+  #woc-step-demos .woc-benefits div { background:white;border:1px solid var(--woc-divider);padding:12px;border-radius:10px; }
+  #woc-step-demos .woc-benefits strong { display:block;font-weight:650; }
+  #woc-step-demos .woc-benefits small { color:var(--woc-secondary); }
   #woc-step-demos .woc-story { list-style: none; padding: 0; margin: 0; }
   #woc-step-demos .woc-step { position: relative; padding-bottom: 23px; }
   #woc-step-demos .woc-step:last-child { padding-bottom: 0; }
@@ -101,10 +105,11 @@ export function customerSteps() {
 <div id="woc-step-demos">
   <section class="woc-section" aria-labelledby="customer-title">
     <p class="customer-eyebrow">Now accepting water delivery orders</p>
-    <h1 id="customer-title">Order bulk water online.<br><span>Delivered by local haulers.</span></h1>
+    <h1 id="customer-title">Need water delivered?<br><span>A better way to order.</span></h1>
     <p class="woc-subtitle">For cisterns, pools, hot tubs and commercial use.</p>
-    <div class="customer-actions"><a class="btn" href="https://app.wateroncall.ca/customer/orders/create">Order Water</a><a class="btn alt" href="https://app.wateroncall.ca/login">Log in</a></div>
-    <p class="customer-launch-note" style="margin-bottom:27px">Water OnCall is live. <a href="https://app.wateroncall.ca/login">Book your water delivery</a>.</p>
+    <div class="customer-actions"><a class="btn" data-lead-cta="coverage" href="/check-availability">Check pricing &amp; availability</a><a class="btn alt" data-lead-cta="order" href="https://app.wateroncall.ca/customer/orders/create">Order Water</a><a class="btn alt" data-lead-cta="login" href="https://app.wateroncall.ca/login">Log in</a></div>
+    <p class="customer-launch-note">Water OnCall is live. Check your address with no account or payment required.</p>
+    <div class="woc-benefits"><div><strong>Order online 24/7</strong><small>Request water when it suits you.</small></div><div><strong>Choose your local hauler</strong><small>Keep your preferred hauler if approved.</small></div><div><strong>Rewards &amp; credits</strong><small>Earn eligible cistern referral credits.</small></div><div><strong>PTLevel integration</strong><small>Monitor your cistern level from your account.</small></div></div>
 
     <ol class="woc-story">
       <li class="woc-step">

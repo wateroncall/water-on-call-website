@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import worker from '../src/customer-overlay.js';
+import {pathToFileURL} from 'node:url';
+import path from 'node:path';
+const worker = (await import(process.env.WEBSITE_WORKER_ENTRY ? pathToFileURL(path.resolve(process.env.WEBSITE_WORKER_ENTRY)).href : '../src/customer-overlay.js')).default;
 import {analyticsConfig, searchPages} from '../src/marketing.js';
 
 const origin = 'https://www.wateroncall.ca';
@@ -62,3 +64,41 @@ for (const [reply, status, expected] of [[{ok:true}, 200, 1], [{ok:true,duplicat
   assert.ok(!JSON.stringify(events).includes('Private') && !JSON.stringify(events).includes('private@example.test') && !JSON.stringify(events).includes('905-555'));
 }
 console.log('PASS search metadata, sitemap, demo indexing, safe campaign attribution and confirmed-new-signup lead events');
+
+// Execute the public coverage checker with a fake DOM/network, including quote-only pricing.
+const coveragePage=await (await worker.fetch(new Request(origin+'/check-availability'),{},{})).text();
+const coverageScript=Array.from(coveragePage.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g),m=>m[1]).find(s=>s.includes('function availabilityClient'));
+assert.ok(coverageScript);
+for (const quoteOnly of [false,true]) {
+  const handlers={}, events=[];
+  const node=()=>({textContent:'',children:[],append(...children){this.children.push(...children);},replaceChildren(){this.children=[];},addEventListener(){}});
+  const button={}, confirm={hidden:true}, result=node();
+  const fields={address_confirmed:{checked:false},address_line1:{value:'123 Test Road'},city:{value:'Pelham'},postal_code:{value:'L0S 1E0'}};
+  const form={elements:fields,querySelector(){return button;},addEventListener(name,fn){handlers[name]=fn;}};
+  const sandbox={
+    document:{getElementById:id=>({availability:form,'coverage-result':result,'confirm-address':confirm})[id],createElement:node,createTextNode:value=>({textContent:value})},
+    window:{gtag:(...a)=>events.push(a)},location:{hostname:'preview.example.test'},
+    FormData:class{*[Symbol.iterator](){yield ['address_line1','123 Test Road'];}},
+    fetch:async(_url,opts)=>{assert.equal(JSON.parse(opts.body).prepare_order,true);return {ok:true,json:async()=>({available:true,quote_required:quoteOnly,estimated_maximum_cents:quoteOnly?null:25000,...(quoteOnly?{}:{window:'Dec 17–18'}),booking_token:'a'.repeat(64),message:'Preliminary only.'})};}
+  };
+  vm.runInNewContext(coverageScript,sandbox);
+  handlers.focusin();
+  await handlers.submit({preventDefault(){}});
+  const resultText=JSON.stringify(result.children);
+  assert.match(resultText,quoteOnly?/A hauler quote is required/:/250.00/);
+  assert.doesNotMatch(resultText,/undefined|\$0\.00/);
+  assert.ok(resultText.includes('https://test.wateroncall.ca/customer/booking/continue/'+'a'.repeat(64)));
+  assert.deepEqual(events.map(e=>e[1]),['coverage_check_start','coverage_check_result']);
+  assert.ok(!JSON.stringify(events).includes('123 Test Road'));
+  handlers.input({target:fields.address_line1});
+  assert.match(result.textContent,/Update the check/);
+}
+console.log('PASS anonymous coverage events, quote-only pricing, and secure booking continuation');
+
+const previewUrl='https://water-on-call-website-acquisition-test.example.test';
+const previewHome=await (await worker.fetch(new Request(previewUrl+'/'),{},{})).text();
+assert.ok(previewHome.includes('https://test.wateroncall.ca/customer/orders/create'));
+assert.ok(!previewHome.includes('https://app.wateroncall.ca/customer/orders/create'));
+const previewSignup=await worker.fetch(new Request(previewUrl+'/api/waitlist',{method:'POST',body:'{}'}),{}, {});
+assert.equal(previewSignup.status,503);
+console.log('PASS isolated preview uses test app and cannot write the production waitlist');
