@@ -102,3 +102,31 @@ assert.ok(!previewHome.includes('https://app.wateroncall.ca/customer/orders/crea
 const previewSignup=await worker.fetch(new Request(previewUrl+'/api/waitlist',{method:'POST',body:'{}'}),{}, {});
 assert.equal(previewSignup.status,503);
 console.log('PASS isolated preview uses test app and cannot write the production waitlist');
+
+const {localAreas} = await import('../src/local-delivery.js');
+for (const [path, area] of Object.entries(localAreas)) {
+  const html = await (await worker.fetch(new Request(origin+path),{},{})).text();
+  assert.ok(html.includes('Bulk water delivery in '+area.name));
+  assert.ok(html.includes('href="/check-availability"'));
+  assert.ok(html.includes('A town name does not guarantee service'));
+  const testHtml = await (await worker.fetch(new Request(previewUrl+path),{},{})).text();
+  assert.ok(testHtml.includes('https://test.wateroncall.ca/customer/orders/create'));
+  assert.ok(!testHtml.includes('googletagmanager.com/gtag/js'));
+}
+const areaHub = await (await worker.fetch(new Request(origin+'/service-area'),{},{})).text();
+for (const path of Object.keys(localAreas)) assert.ok(areaHub.includes('href="'+path+'"'));
+const frameRequest = (host,path,dest='iframe') => new Request(host+path,{headers:{'sec-fetch-dest':dest}});
+for (const [route,event] of [['customer_registered','sign_up'],['order_requested','order_requested']]) {
+  const frame = await worker.fetch(frameRequest(origin,'/_funnel/'+route+'?email=private@example.test'),{},{});
+  const html = await frame.text();
+  assert.equal(frame.status,200);
+  assert.equal(frame.headers.get('x-frame-options'),null);
+  assert.match(frame.headers.get('content-security-policy'),/frame-ancestors https:\/\/app\.wateroncall\.ca/);
+  assert.equal(frame.headers.get('referrer-policy'),'no-referrer');
+  assert.ok(html.includes("gtag('event', '"+event+"'"));
+  assert.ok(html.includes('send_page_view:false') && !html.includes('private@example.test'));
+  assert.equal((await worker.fetch(frameRequest(previewUrl,'/_funnel/'+route),{},{})).status,404);
+  assert.equal((await worker.fetch(frameRequest(origin,'/_funnel/'+route,'document'),{},{})).status,404);
+}
+assert.equal((await worker.fetch(frameRequest(origin,'/_funnel/purchase'),{},{})).status,404);
+console.log('PASS local SEO pages and isolated, allowlisted conversion frames');
