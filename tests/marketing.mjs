@@ -92,3 +92,11 @@ for (const quoteOnly of [false,true]) {
   assert.match(result.textContent,/Update the check/);
 }
 console.log('PASS anonymous coverage events, quote-only pricing, and secure booking continuation');
+
+const previewUrl='https://water-on-call-website-acquisition-test.example.test';
+const previewHome=await (await worker.fetch(new Request(previewUrl+'/'),{},{})).text();
+assert.ok(previewHome.includes('https://test.wateroncall.ca/customer/orders/create'));
+assert.ok(!previewHome.includes('https://app.wateroncall.ca/customer/orders/create'));
+const previewSignup=await worker.fetch(new Request(previewUrl+'/api/waitlist',{method:'POST',body:'{}'}),{}, {});
+assert.equal(previewSignup.status,503);
+console.log('PASS isolated preview uses test app and cannot write the production waitlist');

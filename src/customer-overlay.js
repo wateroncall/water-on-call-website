@@ -183,7 +183,7 @@ async function notifyWaitlist(env,lead){
  const text=await r.text();if(!r.ok)console.error('Resend waitlist notification failed',r.status,text);return {status:r.status,ok:r.ok,body:text.slice(0,1000)};
 }
 
-const application = {async fetch(req,env,ctx){const url=new URL(req.url);const path=url.pathname.replace(/\/$/,'')||'/';
+const application = {async fetch(req,env,ctx){const url=new URL(req.url);const path=url.pathname.replace(/\/$/,'')||'/';const publicHost=['wateroncall.ca','www.wateroncall.ca'].includes(url.hostname);
  if(path==='/api/availability'&&req.method==='POST'){
   if(Number(req.headers.get('content-length')||0)>8192)return Response.json({message:'Submission is too large.'},{status:413});
   try{const raw=await req.text();if(raw.length>8192)return Response.json({message:'Submission is too large.'},{status:413});JSON.parse(raw);const bookingEndpoint=['wateroncall.ca','www.wateroncall.ca'].includes(url.hostname)?'https://wateroncall-backend-production-cov9zr.laravel.cloud/api/v1/booking-preview':'https://test.wateroncall.ca/api/v1/booking-preview';const response=await fetch(bookingEndpoint,{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body:raw,signal:AbortSignal.timeout(20000)});const result=await response.json();if(response.ok)return Response.json(result,{headers:{'cache-control':'no-store'}});return Response.json({message:response.status===422?(Object.values(result.errors||{}).flat()[0]||result.message||'Check the delivery details and try again.'):response.status===429?'Too many checks. Please wait a minute before trying again.':response.status===503?'Coverage checks are temporarily unavailable. Please contact Water OnCall for help.':'Coverage checks are temporarily unavailable.'},{status:[422,429,503].includes(response.status)?response.status:503});}catch{return Response.json({message:'Coverage checks are temporarily unavailable. Please try again or contact Water OnCall.'},{status:503});}
@@ -195,8 +195,9 @@ const application = {async fetch(req,env,ctx){const url=new URL(req.url);const p
   if(!receipt)return new Response(null,{status:303,headers:{location:'/join','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
   return new Response(signupConfirmationPage,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
  }
- if(path==='/join'&&req.method==='GET'){if(ctx&&ctx.waitUntil)ctx.waitUntil(backfillAdminWaitlist(env));return new Response(launchPage,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})}
+ if(path==='/join'&&req.method==='GET'){if(publicHost&&ctx&&ctx.waitUntil)ctx.waitUntil(backfillAdminWaitlist(env));return new Response(launchPage,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})}
  if(path==='/api/waitlist'&&req.method==='POST'){
+  if(!publicHost)return Response.json({error:'Service updates are disabled on this test website.'},{status:503});
   if(!env.PRODUCTION_DB)return Response.json({error:'Service-update signups are temporarily unavailable.'},{status:503});
   let body;try{body=await req.json()}catch{return Response.json({error:'Invalid submission.'},{status:400})}
   const name=String(body.name||'').trim().slice(0,120),email=String(body.email||'').trim().toLowerCase().slice(0,200),phone=String(body.phone||'').trim().slice(0,40),postal=String(body.postal_code||'').trim().toUpperCase().slice(0,20),need=String(body.water_need||'').trim().slice(0,80);
@@ -223,6 +224,7 @@ async function secureResponse(response, request) {
  let body=response.body;
  if(headers.get('content-type')?.includes('text/html')) {
   body=addContactHeader(await response.text());
+  if(!['wateroncall.ca','www.wateroncall.ca'].includes(new URL(request.url).hostname))body=body.replaceAll('https://app.wateroncall.ca','https://test.wateroncall.ca');
   // Production public pages only; exclude API responses and preview hosts.
   if(['wateroncall.ca','www.wateroncall.ca'].includes(new URL(request.url).hostname)) {
    body=enhanceSearchMarkup(body, new URL(request.url).pathname.replace(/\/$/,'') || '/').replace('<head>','<head>'+googleAnalyticsTag);

@@ -68,7 +68,7 @@ await page.setViewportSize({width:390,height:844});
 assert.equal(await page.getByRole('link',{name:'Water Haulers',exact:true}).isVisible(),true,'The homepage hauler link stays available on mobile');
 await page.getByRole('link',{name:'Water Haulers',exact:true}).click();
 assert.match(await page.locator('h1').innerText(),/Grow your business\.[\s\S]*Manage your day\./);
-assert.equal(await page.getByRole('link',{name:'Apply to join',exact:true}).getAttribute('href'),'https://app.wateroncall.ca/hauler/register');
+assert.equal(await page.getByRole('link',{name:'Apply to join',exact:true}).getAttribute('href'),'https://test.wateroncall.ca/hauler/register');
 const hauler=page.locator('#woc-haulers-clean');
 const features=hauler.locator('.woc-feature');
 assert.equal(await features.count(),6,'All six hauler features are available');
