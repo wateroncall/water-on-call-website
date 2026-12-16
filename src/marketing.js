@@ -67,7 +67,7 @@ document.addEventListener('click', function(event) {
  const link = event.target.closest && event.target.closest('a[data-lead-cta]');
  if (!link) return;
  const destination = link.getAttribute('data-lead-cta');
- if (['coverage','launch_list','cisterns','service_area'].includes(destination)) gtag('event', 'lead_cta_click', {destination:destination});
+ if (['coverage','launch_list','cisterns','service_area','order','login','continue_order'].includes(destination)) gtag('event', 'lead_cta_click', {destination:destination});
 });
 </script>`;
 
