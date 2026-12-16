@@ -8,7 +8,7 @@ const server=http.createServer(async(req,res)=>{try{let chunks=[];for await(cons
 const browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:390,height:844}});let errors=[];page.on('pageerror',e=>errors.push(e.message));
 for(const width of [320,390]){
  await page.setViewportSize({width,height:844});
- for(const path of ['/','/haulers','/cisterns','/service-area','/pools','/faq','/check-availability','/join','/demo/customer','/demo/hauler']){
+ for(const path of ['/','/haulers','/cisterns','/service-area','/pools','/faq','/check-availability','/join','/demo/customer','/demo/hauler','/water-delivery/wainfleet','/water-delivery/pelham','/water-delivery/lincoln','/water-delivery/niagara-on-the-lake','/water-delivery/west-lincoln']){
   const response=await page.goto('http://127.0.0.1:4173'+path);
   assert.equal(response.status(),200,path);
   assert.ok((await page.locator('h1').count())>0,path);
